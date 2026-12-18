@@ -9,6 +9,9 @@
 //     assets/promo/thumbnail-{a,b,c}.jpg (`just social-images`), or with <dir> (under dist/ or
 //     outside the repo) the named stills, or all, into <dir> for review. The PNGs are squeezed with
 //     png_squeeze.mjs; every output's size and byte cap is checked.
+//   node reel.mjs insights [<dir>]
+//     The three posters of the web page's analytics (insights.mjs), each with its QR code read
+//     back, as PNGs into dist/insights/ (`just insights`) or <dir> (under dist/ or outside the repo).
 //   node reel.mjs video <dir> [<wav>]
 //     Both videos, rendered side by side in two tabs: every frame's PNG is piped into ffmpeg
 //     (H.264 High, yuv420p, 60 fps, +faststart), with <wav> muxed in as AAC if given, into
@@ -37,6 +40,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { KEYFRAMES, SHAPES } from "./scenes.mjs";
 import { RATE } from "./score.mjs";
+import { INSIGHTS } from "./insights.mjs";
 import { STILLS } from "./stills.mjs";
 import { DURATION, FPS } from "./timeline.mjs";
 
@@ -58,6 +62,14 @@ const STILL_OUTPUTS = {
   "thumbnail-b": { path: "assets/promo/thumbnail-b.jpg", quality: 88, maxBytes: 400_000 },
   "thumbnail-c": { path: "assets/promo/thumbnail-c.jpg", quality: 88, maxBytes: 400_000 },
 };
+// The insights posters (`just insights`): PNGs under dist/, which is git-ignored, small enough for
+// any social network's image limit.
+const INSIGHT_OUTPUTS = {
+  "insights-numbers": { path: "dist/insights/insights-numbers.png", bits: 8, maxBytes: 4_000_000 },
+  "insights-progress": { path: "dist/insights/insights-progress.png", bits: 8, maxBytes: 4_000_000 },
+  "insights-world": { path: "dist/insights/insights-world.png", bits: 8, maxBytes: 4_000_000 },
+};
+const DRAWINGS = { ...STILLS, ...INSIGHTS };
 
 let chrome;
 let server;
@@ -251,16 +263,16 @@ function run(command, args, options = {}) {
   return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...options });
 }
 
-async function stills(dir, names) {
+async function stills(dir, names, outputs = STILL_OUTPUTS) {
   const out = dir === undefined ? null : reviewDir(dir);
-  const chosen = names.length ? names : Object.keys(STILL_OUTPUTS);
-  for (const name of chosen) assert.ok(STILL_OUTPUTS[name] && STILLS[name], `no still named ${name}`);
+  const chosen = names.length ? names : Object.keys(outputs);
+  for (const name of chosen) assert.ok(outputs[name] && DRAWINGS[name], `no still named ${name}`);
   timeLimit(120);
   const origin = await serve();
   const page = await tab(await launch());
   for (const name of chosen) {
-    const { path, bits, quality, maxBytes } = STILL_OUTPUTS[name];
-    const { width, height } = STILLS[name];
+    const { path, bits, quality, maxBytes } = outputs[name];
+    const { width, height } = DRAWINGS[name];
     const file = out ? join(out, `${name}${extname(path)}`) : join(repo, path);
     mkdirSync(dirname(file), { recursive: true });
     await openStage(page, origin, width, height);
@@ -271,7 +283,7 @@ async function stills(dir, names) {
     writeFileSync(file, Buffer.from(data, "base64"));
     // A still with a QR code: Chrome's barcode reader reads the saved image back to its address,
     // at full size and at a third (as a post in a phone's feed shows it).
-    if (STILLS[name].scan) {
+    if (DRAWINGS[name].scan) {
       const type = quality ? "image/jpeg" : "image/png";
       for (const scale of [1, 1 / 3]) {
         const read = await page.evaluate(`(async () => {
@@ -283,7 +295,7 @@ async function stills(dir, names) {
           });
           return (await new BarcodeDetector({ formats: ["qr_code"] }).detect(image)).map((code) => code.rawValue);
         })()`);
-        assert.deepEqual(read, [STILLS[name].scan], `${name}'s QR code reads back as its address at ${scale === 1 ? "full size" : "a third"}`);
+        assert.deepEqual(read, [DRAWINGS[name].scan], `${name}'s QR code reads back as its address at ${scale === 1 ? "full size" : "a third"}`);
       }
     }
     if (bits) execFileSync(process.execPath, [join(repo, "crates/chromatron-web/tests/png_squeeze.mjs"), file, String(bits)], { stdio: "inherit" });
@@ -475,13 +487,14 @@ async function frames(dir, shape, times) {
 
 const [mode, ...rest] = process.argv.slice(2);
 if (mode === "stills") await stills(rest[0], rest.slice(1));
+else if (mode === "insights") await stills(rest[0], [], INSIGHT_OUTPUTS);
 else if (mode === "video") await video(rest[0], rest[1]);
 else if (mode === "remux") await remux(rest[0], rest[1]);
 else if (mode === "sheet") await sheet(rest[0], rest.slice(1));
 else if (mode === "strip") await strip(rest[0], rest[1], Number(rest[2]), Number(rest[3]), Number(rest[4]));
 else if (mode === "frames") await frames(rest[0], rest[1], rest.slice(2).map(Number));
 else {
-  console.error("usage: node reel.mjs stills [<dir> [<name>…]] | video <dir> [<wav>] | remux <dir> <wav> | sheet <dir> [<shape>…] | strip <png> <shape> <from> <to> <every> | frames <dir> <shape> <t>…");
+  console.error("usage: node reel.mjs stills [<dir> [<name>…]] | insights [<dir>] | video <dir> [<wav>] | remux <dir> <wav> | sheet <dir> [<shape>…] | strip <png> <shape> <from> <to> <every> | frames <dir> <shape> <t>…");
   await finish(2);
 }
 await finish(0);

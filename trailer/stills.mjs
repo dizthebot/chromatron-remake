@@ -66,7 +66,7 @@ function coverHeadline(lit, cx, top, blockWidth, k = 1) {
 }
 
 // The page's address, which the English cover's QR code opens.
-const PAGE_URL = "https://shengtuo.me/chromatron-remake/";
+export const PAGE_URL = "https://shengtuo.me/chromatron-remake/";
 
 // A QR code of `text` on a lit panel: dark modules `module` px square (whole pixels, so a scanner
 // sees clean edges) on a pale glass tile with the four-module quiet zone, its finders' eyes in the
@@ -100,6 +100,31 @@ function drawQrPanel(ctx, { code, x, y, side, module }) {
     }
   }
   ctx.restore();
+}
+
+// The 1440 × 2400 posters' footer: SCAN TO PLAY on the left, a beam arrow into a QR code of the
+// page on the right, its top at y 2010. scanFooterLight draws the light into `lit` and returns the
+// footer; after the light's composite, scanFooterCrisp draws the code and the address into ctx.
+export function scanFooterLight(lit, { width }) {
+  const qr = qrBox(PAGE_URL, width - 120 - 41 * 8, 2010, 8);
+  drawQrLight(lit, qr, 3.2);
+  const left = 120;
+  const scan = drawLettering(lit, "SCAN TO PLAY", left, qr.y + 80, { cap: 50, track: 0.3, stroke: 4.6 });
+  const arrowY = qr.y + 80 + 25;
+  const arrowFrom = scan.left + scan.width + 40;
+  const arrowTo = qr.x - 36;
+  const arrow = new Path2D();
+  arrow.moveTo(arrowFrom, arrowY);
+  arrow.lineTo(arrowTo, arrowY);
+  arrow.moveTo(arrowTo - 20, arrowY - 20);
+  arrow.lineTo(arrowTo, arrowY);
+  arrow.lineTo(arrowTo - 20, arrowY + 20);
+  drawBeamPath(lit, arrow, 4.6);
+  return { qr, left };
+}
+export function scanFooterCrisp(ctx, { qr, left }) {
+  drawQrPanel(ctx, qr);
+  drawCaption(ctx, "shengtuo.me/chromatron-remake", left, qr.y + 222, { size: 34, weight: 500, color: "rgba(200, 212, 245, 0.92)", letterSpacing: 0.6 });
 }
 
 // The thumbnails' boards, invented for them. A's: red from the top left and green from the top
@@ -154,7 +179,7 @@ function drawRays(lit, x, y, { length, count, rgb, alpha = 0.22, seed = 5, sprea
 }
 
 // A soft disc of light: `rgb` at `alpha` in the middle, fading out by `r`.
-function drawGlow(lit, x, y, r, rgb, alpha = 1) {
+export function drawGlow(lit, x, y, r, rgb, alpha = 1) {
   const g = lit.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, rgba(rgb, alpha));
   g.addColorStop(0.3, rgba(rgb, alpha * 0.35));
@@ -261,24 +286,9 @@ export const STILLS = {
       const subTop = headlineBottom + 116;
       drawZhLine(ctx, lit, "Remaking a 20-year-old laser puzzle classic", cx, subTop, { size: 52, weight: 600, spacing: 0.01, align: "center", color: "#ffffff", glow: 0.18 });
       drawZhLine(ctx, lit, "Chromatron 1–4 · Free in your browser", cx, subTop + 76, { size: 40, weight: 500, spacing: 0.01, align: "center", color: "rgba(200, 212, 245, 0.92)", glow: 0 });
-      // The footer: SCAN TO PLAY and the address on the left, a beam arrow into the code on the right.
-      const qr = qrBox(PAGE_URL, width - 120 - 41 * 8, 2010, 8);
-      drawQrLight(lit, qr, 3.2);
-      const left = 120;
-      const scan = drawLettering(lit, "SCAN TO PLAY", left, qr.y + 80, { cap: 50, track: 0.3, stroke: 4.6 });
-      const arrowY = qr.y + 80 + 25;
-      const arrowFrom = scan.left + scan.width + 40;
-      const arrowTo = qr.x - 36;
-      const arrow = new Path2D();
-      arrow.moveTo(arrowFrom, arrowY);
-      arrow.lineTo(arrowTo, arrowY);
-      arrow.moveTo(arrowTo - 20, arrowY - 20);
-      arrow.lineTo(arrowTo, arrowY);
-      arrow.lineTo(arrowTo - 20, arrowY + 20);
-      drawBeamPath(lit, arrow, 4.6);
+      const footer = scanFooterLight(lit, { width });
       light.composite(ctx, { glowRadius: 12, bloomRadius: 90, bloom: 0.75 });
-      drawQrPanel(ctx, qr);
-      drawCaption(ctx, "shengtuo.me/chromatron-remake", left, qr.y + 222, { size: 34, weight: 500, color: "rgba(200, 212, 245, 0.92)", letterSpacing: 0.6 });
+      scanFooterCrisp(ctx, footer);
     },
   },
   // Three 1280 × 720 video thumbnails, each testing its own idea. The player covers the

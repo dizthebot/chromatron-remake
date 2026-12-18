@@ -166,6 +166,10 @@ web-shots dir="dist/web-shots": web
 social-images dir="":
     node "{{justfile_directory()}}/trailer/reel.mjs" stills {{ if dir == "" { "" } else { quote(join(invocation_directory(), dir)) } }}
 
+# Render the three posters of the web page's analytics (trailer/insights.mjs: the numbers, how far players get, the countries), each with a QR code to the page, as 1440 × 2400 PNGs into dist/insights/, or <dir> (under dist/ or outside the repo); local only
+insights dir="":
+    node "{{justfile_directory()}}/trailer/reel.mjs" insights {{ if dir == "" { "" } else { quote(join(invocation_directory(), dir)) } }}
+
 # Test the trailer's beam tracer, playback, timeline, lettering and QR encoder
 trailer-test:
     node --test "{{justfile_directory()}}/trailer/"*.test.mjs

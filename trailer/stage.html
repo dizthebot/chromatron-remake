@@ -14,6 +14,7 @@
 <body>
   <canvas id="stage"></canvas>
   <script type="module">
+    import { INSIGHTS } from "./insights.mjs";
     import { STILLS, drawStill } from "./stills.mjs";
     import { renderFrame } from "./scenes.mjs";
     import { DURATION, FPS } from "./timeline.mjs";
@@ -28,13 +29,14 @@
       return canvas.getContext("2d");
     };
     window.trailer = {
-      stills: Object.keys(STILLS),
+      stills: [...Object.keys(STILLS), ...Object.keys(INSIGHTS)],
       duration: DURATION,
       fps: FPS,
-      // Draws the named still at the viewport's size.
+      // Draws the named still, or insights poster, at the viewport's size.
       async still(name) {
         await document.fonts.ready;
-        drawStill(fit(true), name, { width: innerWidth, height: innerHeight });
+        if (INSIGHTS[name]) INSIGHTS[name].draw(fit(true));
+        else drawStill(fit(true), name, { width: innerWidth, height: innerHeight });
         return true;
       },
       // Draws frame time t (seconds) of the trailer in `shape` ("landscape" or "portrait") at the
